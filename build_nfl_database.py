@@ -467,10 +467,10 @@ def build_nfl_database():
                 # Calculate fantasy points
                 fantasy_points = calculate_fantasy_points(stats, position)
                 
-                # Insert player data
+                # Insert player data (35 columns total)
                 cursor.execute('''
                     INSERT OR REPLACE INTO nfl_players VALUES 
-                    (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (
                     player_id, player_name, position, team_id, team_name, season,
                     stats['games_played'], stats['passing_yards'], stats['passing_tds'], 
