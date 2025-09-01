@@ -275,10 +275,142 @@ def create_draft_rankings():
     else:
         print("   No data available")
 
+def check_available_seasons():
+    """Check what seasons have data in the database"""
+    query = "SELECT DISTINCT season FROM nfl_players ORDER BY season"
+    df = pd.read_sql_query(query, conn)
+    player_seasons = df['season'].tolist() if not df.empty else []
+    
+    query = "SELECT DISTINCT season FROM nfl_team_defense ORDER BY season"  
+    df = pd.read_sql_query(query, conn)
+    defense_seasons = df['season'].tolist() if not df.empty else []
+    
+    return player_seasons, defense_seasons
+
+def print_multi_season_comparison(seasons: List[int]):
+    """Show comparison across available seasons"""
+    if len(seasons) < 2:
+        return
+        
+    print(f"\n📊 MULTI-SEASON COMPARISON ({seasons[0]} vs {seasons[1]})")
+    print("-" * 50)
+    
+    for season in seasons:
+        query = f'''
+            SELECT 
+                position,
+                COUNT(*) as player_count,
+                AVG(fantasy_points) as avg_points,
+                MAX(fantasy_points) as max_points
+            FROM nfl_players 
+            WHERE season = {season} AND games_played > 0
+            GROUP BY position
+            ORDER BY position
+        '''
+        
+        df = pd.read_sql_query(query, conn)
+        if not df.empty:
+            print(f"\n{season} Season:")
+            for _, row in df.iterrows():
+                print(f"  {row['position']}: {row['player_count']} players, "
+                      f"avg {row['avg_points']:.1f} pts, top {row['max_points']:.1f} pts")
+
 if __name__ == "__main__":
     try:
-        print_fantasy_analysis()
-        create_draft_rankings()
+        # Check what data we have available
+        player_seasons, defense_seasons = check_available_seasons()
+        
+        print("=" * 80)
+        print("NFL FANTASY FOOTBALL ANALYSIS")
+        print("=" * 80)
+        
+        if player_seasons:
+            seasons_text = ", ".join(map(str, player_seasons))
+            print(f"📅 Data available for seasons: {seasons_text}")
+            primary_season = max(player_seasons)  # Use most recent season
+            print(f"🎯 Primary analysis using {primary_season} season data")
+            
+            # Show multi-season comparison if we have multiple years
+            if len(player_seasons) > 1:
+                print_multi_season_comparison(player_seasons)
+        else:
+            print("❌ No player data found. Run 'python build_nfl_database.py' first.")
+            exit(1)
+            
+        print("=" * 80)
+        
+        # Position depth analysis
+        print(f"\n📊 POSITION DEPTH ANALYSIS ({primary_season})")
+        print("-" * 40)
+        depth_analysis = analyze_position_depth(primary_season)
+        
+        for position, stats in depth_analysis.items():
+            print(f"\n{position}:")
+            print(f"  Total Players: {stats['total_players']}")
+            print(f"  Average Fantasy Points: {stats['avg_fantasy_points']}")
+            print(f"  Top Performer: {stats['max_fantasy_points']} points")
+            print(f"  Players Over 100 Points: {stats['players_over_100']}")
+            print(f"  Reliable Players (10+ games): {stats['reliable_players']}")
+        
+        # Top performers by position
+        positions = ['QB', 'RB', 'WR', 'TE']
+        
+        for position in positions:
+            print(f"\n🏆 TOP {position}s ({primary_season})")
+            print("-" * 40)
+            top_players = get_top_players_by_position(position, primary_season, 10)
+            
+            if not top_players.empty:
+                for idx, player in top_players.iterrows():
+                    print(f"{idx+1:2d}. {player['player_name']:<20} ({player['team_name']:<15}) "
+                          f"- {player['fantasy_points']:6.1f} pts ({player['fantasy_points_per_game']:4.1f}/game)")
+            else:
+                print("   No data available")
+        
+        # Top defenses
+        print(f"\n🛡️  TOP DEFENSES ({primary_season})")
+        print("-" * 40)
+        top_defenses = get_top_defenses(primary_season, 10)
+        
+        if not top_defenses.empty:
+            for idx, defense in top_defenses.iterrows():
+                print(f"{idx+1:2d}. {defense['team_name']:<20} - {defense['fantasy_points']:6.1f} pts "
+                      f"({defense['points_allowed_per_game']:4.1f} PA/G)")
+        else:
+            print("   No data available")
+            
+        print(f"\n🎯 OVERALL DRAFT RANKINGS ({primary_season})")
+        print("-" * 60)
+        
+        query = f'''
+            SELECT 
+                player_name,
+                team_name,
+                position,
+                fantasy_points,
+                CASE 
+                    WHEN games_played > 0 THEN fantasy_points / games_played 
+                    ELSE 0 
+                END as fantasy_points_per_game,
+                games_played
+            FROM nfl_players 
+            WHERE season = {primary_season} AND games_played > 0
+            ORDER BY fantasy_points DESC
+            LIMIT 30
+        '''
+        
+        df = pd.read_sql_query(query, conn)
+        
+        if not df.empty:
+            for idx, player in df.iterrows():
+                pos_color = {
+                    'QB': '🎯', 'RB': '🏃', 'WR': '🙌', 'TE': '💪', 'K': '🦵'
+                }.get(player['position'], '⚡')
+                
+                print(f"{idx+1:2d}. {pos_color} {player['player_name']:<22} {player['position']:<3} "
+                      f"({player['team_name']:<12}) - {player['fantasy_points']:6.1f} pts")
+        else:
+            print("   No data available")
         
     except sqlite3.OperationalError as e:
         print("Error: Could not access NFL database.")
