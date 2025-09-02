@@ -21,7 +21,7 @@ class FantasyDraftAdvisor:
             'WR': 2,
             'TE': 1,
             'FLEX': 1,  # RB/WR/TE
-            'K': 1,
+            'PK': 1,
             'DEF': 1,
             'BENCH': 6
         }
@@ -32,7 +32,7 @@ class FantasyDraftAdvisor:
             'RB': 1.8,  # Most scarce skill position
             'WR': 1.4,
             'TE': 1.6,  # Fewer elite options
-            'K': 0.5,   # Least important
+            'PK': 0.5,   # Least important
             'DEF': 0.6
         }
         
@@ -156,7 +156,7 @@ class FantasyDraftAdvisor:
         """Calculate current roster needs"""
         
         current_roster = {}
-        for position in ['QB', 'RB', 'WR', 'TE', 'K', 'DEF']:
+        for position in ['QB', 'RB', 'WR', 'TE', 'PK', 'DEF']:
             current_roster[position] = sum(1 for player in self.my_team if player['position'] == position)
             
         needs = {}
@@ -164,7 +164,7 @@ class FantasyDraftAdvisor:
         needs['RB'] = max(0, self.roster_requirements['RB'] - current_roster.get('RB', 0))
         needs['WR'] = max(0, self.roster_requirements['WR'] - current_roster.get('WR', 0))
         needs['TE'] = max(0, self.roster_requirements['TE'] - current_roster.get('TE', 0))
-        needs['K'] = max(0, self.roster_requirements['K'] - current_roster.get('K', 0))
+        needs['PK'] = max(0, self.roster_requirements['PK'] - current_roster.get('PK', 0))
         needs['DEF'] = max(0, self.roster_requirements['DEF'] - current_roster.get('DEF', 0))
         
         # FLEX need (can be filled by RB/WR/TE)
@@ -201,7 +201,7 @@ class FantasyDraftAdvisor:
             current_round = (len(self.my_team) // self.league_size) + 1
             
             # Don't reach for K/DEF too early
-            if position in ['K', 'DEF'] and current_round < 10:
+            if position in ['PK', 'DEF'] and current_round < 10:
                 score *= 0.3
             
             # Boost elite players slightly
@@ -242,7 +242,7 @@ class FantasyDraftAdvisor:
             reasons.append("RB scarcity - draft early")
         elif position == 'TE' and player['ppg'] > 8:
             reasons.append("Elite TE - limited options")
-        elif position in ['K', 'DEF'] and current_round >= 10:
+        elif position in ['PK', 'DEF'] and current_round >= 10:
             reasons.append("Good time for " + position)
             
         # Consistency reasoning
@@ -268,13 +268,40 @@ class FantasyDraftAdvisor:
         
         return player_info
         
-    def simulate_draft(self, my_pick_positions: List[int]):
-        """Simulate a draft and provide pick-by-pick recommendations"""
+    def calculate_snake_draft_picks(self, starting_position: int, num_rounds: int = 15) -> List[int]:
+        """Calculate all pick positions in a snake draft given starting position"""
+        picks = []
         
-        print(f"🏈 FANTASY DRAFT SIMULATOR")
+        for round_num in range(1, num_rounds + 1):
+            if round_num % 2 == 1:  # Odd rounds (1, 3, 5, ...)
+                pick_in_round = starting_position
+            else:  # Even rounds (2, 4, 6, ...)
+                pick_in_round = self.league_size - starting_position + 1
+            
+            overall_pick = (round_num - 1) * self.league_size + pick_in_round
+            picks.append(overall_pick)
+        
+        return picks
+
+    def simulate_draft(self, my_pick_positions: List[int] = None, starting_position: int = None):
+        """Simulate a snake draft and provide pick-by-pick recommendations"""
+        
+        # Handle snake draft calculation
+        if starting_position and not my_pick_positions:
+            my_pick_positions = self.calculate_snake_draft_picks(starting_position)
+        elif not my_pick_positions and not starting_position:
+            print("Error: Please provide either starting_position for snake draft or my_pick_positions for custom draft")
+            return
+            
+        print(f"🏈 FANTASY DRAFT SIMULATOR (Snake Draft)")
         print(f"League Size: {self.league_size} teams")
         print(f"Scoring: {'PPR' if self.ppr else 'Standard'}")
-        print(f"Your picks are at positions: {', '.join(map(str, my_pick_positions))}")
+        
+        if starting_position:
+            print(f"Your draft position: {starting_position}")
+            print(f"Your picks: {', '.join(map(str, my_pick_positions[:8]))}...")  # Show first 8 picks
+        else:
+            print(f"Your picks are at positions: {', '.join(map(str, my_pick_positions))}")
         print("=" * 60)
         
         total_picks = self.league_size * 15  # Assume 15 rounds
@@ -345,6 +372,7 @@ def main():
     parser.add_argument('--league-size', type=int, default=12, help='League size (default: 12)')
     parser.add_argument('--ppr', action='store_true', help='Use PPR scoring')
     parser.add_argument('--my-picks', nargs='+', type=int, help='Your draft pick positions (e.g., 3 22 27)')
+    parser.add_argument('--draft-position', type=int, help='Your starting position in snake draft (1-12)')
     parser.add_argument('--simulate', action='store_true', help='Run draft simulation')
     
     args = parser.parse_args()
@@ -352,8 +380,11 @@ def main():
     advisor = FantasyDraftAdvisor(league_size=args.league_size, ppr=args.ppr)
     
     try:
-        if args.simulate and args.my_picks:
-            advisor.simulate_draft(args.my_picks)
+        if args.simulate and (args.my_picks or args.draft_position):
+            if args.draft_position:
+                advisor.simulate_draft(starting_position=args.draft_position)
+            else:
+                advisor.simulate_draft(my_pick_positions=args.my_picks)
         else:
             # Show analysis and recommendations
             print("🏈 FANTASY FOOTBALL DRAFT ANALYSIS")
@@ -378,8 +409,11 @@ def main():
                 player = rec['player']
                 print(f"{i:2d}. {player['name']:<25} {player['position']:<3} - {rec['reasoning']}")
                 
-            print(f"\n💡 Usage: python draft_advisor.py --simulate --my-picks 3 22 27 46")
-            print(f"   This simulates a draft where you pick 3rd, 22nd, 27th, 46th, etc.")
+            print(f"\n💡 Snake Draft Usage: python draft_advisor.py --simulate --draft-position 3")
+            print(f"   This simulates a 12-team snake draft starting in position 3")
+            print(f"   Your picks would be: 3, 22, 27, 46, 51, 70, 75, 94...")
+            print(f"\n💡 Custom Draft Usage: python draft_advisor.py --simulate --my-picks 3 22 27 46")
+            print(f"   This simulates a draft with custom pick positions")
             
     except Exception as e:
         print(f"Error: {e}")

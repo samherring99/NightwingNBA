@@ -44,7 +44,10 @@ python analyze_fantasy_players.py
 # Simple analysis
 python draft_advisor.py
 
-# Draft simulation (if you pick 3rd, 22nd, 27th, etc.)
+# Snake draft simulation (starting in position 3 of 12-team league)
+python draft_advisor.py --simulate --draft-position 3
+
+# Custom draft simulation (specific pick positions)
 python draft_advisor.py --simulate --my-picks 3 22 27 46 51 70 75 94
 ```
 
@@ -163,8 +166,8 @@ python build_nfl_database.py
 # 2. Review top players at each position  
 python analyze_fantasy_players.py
 
-# 3. Practice draft scenarios
-python draft_advisor.py --simulate --my-picks 8 17 32 41 56
+# 3. Practice draft scenarios (snake draft from position 8)
+python draft_advisor.py --simulate --draft-position 8
 
 # 4. Use live during your draft
 python draft_advisor.py --league-size 10 --ppr

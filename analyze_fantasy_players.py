@@ -110,7 +110,7 @@ def analyze_position_depth(season: int = 2024) -> Dict[str, Dict]:
     """Analyze the depth at each fantasy position"""
     
     analysis = {}
-    positions = ['QB', 'RB', 'WR', 'TE', 'K']
+    positions = ['QB', 'RB', 'WR', 'TE', 'PK']
     
     for pos in positions:
         query = '''
@@ -186,7 +186,7 @@ def print_fantasy_analysis():
         print(f"  Reliable Players (10+ games): {stats['reliable_players']}")
     
     # Top performers by position
-    positions = ['QB', 'RB', 'WR', 'TE', 'K']
+    positions = ['QB', 'RB', 'WR', 'TE', 'PK']
     
     for position in positions:
         print(f"\n🏆 TOP {position}s (2024)")
@@ -267,7 +267,7 @@ def create_draft_rankings():
     if not df.empty:
         for idx, player in df.iterrows():
             pos_color = {
-                'QB': '🎯', 'RB': '🏃', 'WR': '🙌', 'TE': '💪', 'K': '🦵'
+                'QB': '🎯', 'RB': '🏃', 'WR': '🙌', 'TE': '💪', 'PK': '🦵'
             }.get(player['position'], '⚡')
             
             print(f"{idx+1:2d}. {pos_color} {player['player_name']:<22} {player['position']:<3} "
@@ -353,7 +353,7 @@ if __name__ == "__main__":
             print(f"  Reliable Players (10+ games): {stats['reliable_players']}")
         
         # Top performers by position
-        positions = ['QB', 'RB', 'WR', 'TE']
+        positions = ['QB', 'RB', 'WR', 'TE', 'PK']
         
         for position in positions:
             print(f"\n🏆 TOP {position}s ({primary_season})")
@@ -404,7 +404,7 @@ if __name__ == "__main__":
         if not df.empty:
             for idx, player in df.iterrows():
                 pos_color = {
-                    'QB': '🎯', 'RB': '🏃', 'WR': '🙌', 'TE': '💪', 'K': '🦵'
+                    'QB': '🎯', 'RB': '🏃', 'WR': '🙌', 'TE': '💪', 'PK': '🦵'
                 }.get(player['position'], '⚡')
                 
                 print(f"{idx+1:2d}. {pos_color} {player['player_name']:<22} {player['position']:<3} "

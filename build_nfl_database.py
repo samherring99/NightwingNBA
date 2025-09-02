@@ -267,13 +267,13 @@ def get_player_stats(player_id, season):
                 stats['receiving_long'] = value
             elif stat_name == 'fieldGoalsMade':
                 stats['field_goals_made'] = value
-            elif stat_name == 'fieldGoalsAttempted':
+            elif stat_name == 'fieldGoalAttempts':
                 stats['field_goals_attempted'] = value
             elif stat_name == 'fieldGoalPct':
                 stats['field_goal_pct'] = value
             elif stat_name == 'extraPointsMade':
                 stats['extra_points_made'] = value
-            elif stat_name == 'extraPointsAttempted':
+            elif stat_name == 'extraPointAttempts':
                 stats['extra_points_attempted'] = value
             elif stat_name == 'fumbles':
                 stats['fumbles'] = value
@@ -365,8 +365,8 @@ def calculate_fantasy_points(stats, position):
         points += (stats.get('receiving_tds', 0) * 6)
         points -= (stats.get('fumbles_lost', 0) * 2)
         
-    elif position == 'K':
-        # K scoring: 3pts per FG, 1pt per XP
+    elif position == 'PK':
+        # PK scoring: 3pts per FG, 1pt per XP
         points += (stats.get('field_goals_made', 0) * 3)
         points += (stats.get('extra_points_made', 0) * 1)
     
@@ -456,7 +456,7 @@ def build_nfl_database():
                 position = player_info['position']
                 
                 # Skip non-fantasy relevant positions
-                if position not in ['QB', 'RB', 'WR', 'TE', 'K']:
+                if position not in ['QB', 'RB', 'WR', 'TE', 'PK']:
                     continue
                 
                 # Get player stats
