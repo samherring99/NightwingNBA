@@ -304,10 +304,10 @@ class FantasyDraftAdvisor:
             print(f"Your picks are at positions: {', '.join(map(str, my_pick_positions))}")
         print("=" * 60)
         
-        total_picks = self.league_size * 15  # Assume 15 rounds
+        total_picks = self.league_size * 15  # 15 rounds for complete rosters
         my_picks = set(my_pick_positions)
         
-        for pick_num in range(1, min(50, total_picks + 1)):  # Show first 50 picks
+        for pick_num in range(1, total_picks + 1):  # Full draft
             current_round = ((pick_num - 1) // self.league_size) + 1
             pick_in_round = ((pick_num - 1) % self.league_size) + 1
             
@@ -338,22 +338,55 @@ class FantasyDraftAdvisor:
                     print("No recommendations available.")
                     
             else:
-                # Simulate other teams' picks
-                best_available = self.get_best_available_players(3)
+                # Simulate other teams' picks with realistic strategy
+                best_available = self.get_best_available_players(50)
                 if not best_available.empty:
-                    # Randomly pick from top 3 available
-                    import random
-                    pick_idx = random.choice([0, 0, 1])  # Bias toward best player
-                    pick_idx = min(pick_idx, len(best_available) - 1)
+                    # Filter based on realistic draft strategy
+                    filtered_players = []
                     
-                    picked = best_available.iloc[pick_idx]
-                    self.draft_player(picked['id'], picked['name'], 
-                                    picked['position'], picked['team'])
-                    print(f"Team {pick_in_round} selects: {picked['name']} ({picked['position']})")
+                    # Don't draft DEF/PK until round 10+
+                    if current_round < 10:
+                        for _, player in best_available.iterrows():
+                            if player['position'] not in ['DEF', 'PK']:
+                                filtered_players.append(player)
+                    else:
+                        filtered_players = [row for _, row in best_available.iterrows()]
+                    
+                    if filtered_players:
+                        # Simulate realistic positional needs
+                        import random
+                        
+                        # Early rounds: prefer RB/WR (skill positions)
+                        if current_round <= 6:
+                            skill_players = [p for p in filtered_players if p['position'] in ['RB', 'WR']]
+                            if skill_players and random.random() < 0.7:  # 70% chance to pick skill position
+                                filtered_players = skill_players
+                        
+                        # Mid rounds: QB becomes more attractive
+                        elif current_round <= 8:
+                            if random.random() < 0.4:  # 40% chance to target QB
+                                qb_players = [p for p in filtered_players if p['position'] == 'QB']
+                                if qb_players:
+                                    filtered_players = qb_players
+                        
+                        # Late rounds: TE, DEF, PK become viable
+                        # (filtered_players already includes these after round 10)
+                        
+                        # Pick from top 3 of filtered options
+                        pick_options = filtered_players[:3]
+                        pick_idx = random.choice([0, 0, 1])  # Bias toward best available
+                        pick_idx = min(pick_idx, len(pick_options) - 1)
+                        
+                        picked = pick_options[pick_idx]
+                        self.draft_player(picked['id'], picked['name'], 
+                                        picked['position'], picked['team'])
+                        print(f"Team {pick_in_round} selects: {picked['name']} ({picked['position']})")
+                    else:
+                        print(f"Team {pick_in_round} passes (no suitable players)")
                     
         # Show final team
         print(f"\n🏆 YOUR FINAL TEAM:")
-        print("-" * 30)
+        print("-" * 50)
         position_groups = {}
         for player in self.my_team:
             pos = player['position']
@@ -361,11 +394,43 @@ class FantasyDraftAdvisor:
                 position_groups[pos] = []
             position_groups[pos].append(player)
             
-        for pos in ['QB', 'RB', 'WR', 'TE', 'K', 'DEF']:
+        # Show starters first, then bench
+        starter_positions = ['QB', 'RB', 'WR', 'TE', 'PK', 'DEF']
+        
+        print("STARTERS:")
+        for pos in starter_positions:
             if pos in position_groups:
-                print(f"\n{pos}:")
-                for player in position_groups[pos]:
-                    print(f"  • {player['name']} ({player['team']})")
+                required = self.roster_requirements.get(pos, 1)
+                starters = position_groups[pos][:required]
+                print(f"  {pos}: {', '.join([p['name'] for p in starters])}")
+        
+        # Show FLEX if we have extra RB/WR/TE
+        flex_eligible = []
+        for pos in ['RB', 'WR', 'TE']:
+            if pos in position_groups:
+                required = self.roster_requirements.get(pos, 0)
+                extras = position_groups[pos][required:]
+                flex_eligible.extend(extras)
+        
+        if flex_eligible:
+            print(f"  FLEX: {flex_eligible[0]['name']} ({flex_eligible[0]['position']})")
+        
+        # Show bench
+        bench_players = []
+        for pos in starter_positions:
+            if pos in position_groups:
+                required = self.roster_requirements.get(pos, 1)
+                if pos in ['RB', 'WR', 'TE']:
+                    required += 1  # Account for FLEX
+                bench = position_groups[pos][required:]
+                bench_players.extend(bench)
+        
+        if bench_players:
+            print(f"\nBENCH:")
+            for player in bench_players:
+                print(f"  • {player['name']} ({player['position']}, {player['team']})")
+        
+        print(f"\nTotal Players Drafted: {len(self.my_team)}")
 
 def main():
     parser = argparse.ArgumentParser(description='Fantasy Football Draft Advisor')
